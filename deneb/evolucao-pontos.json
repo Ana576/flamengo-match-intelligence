@@ -1,0 +1,719 @@
+{
+  "background": "transparent",
+  "autosize": {
+    "type": "fit",
+    "contains": "padding",
+    "resize": true
+  },
+  "padding": {
+    "left": 8,
+    "right": 15,
+    "top": 15,
+    "bottom": 8
+  },
+  "signals": [
+    {
+      "name": "inicio",
+      "init": "now()"
+    },
+    {
+      "name": "relogio",
+      "value": 0,
+      "on": [
+        {
+          "events": {
+            "type": "timer",
+            "throttle": 30
+          },
+          "update": "now()-inicio"
+        }
+      ]
+    },
+    {
+      "name": "subdivisoes",
+      "value": 30
+    },
+    {
+      "name": "nJogos",
+      "update": "length(data('jogos'))"
+    },
+    {
+      "name": "cursor",
+      "update": "floor(min(1,(relogio%10000)/8500)*max(0,nJogos-1)*subdivisoes)"
+    },
+    {
+      "name": "partidaHover",
+      "value": null,
+      "on": [
+        {
+          "events": "@marcadorHover:mouseover",
+          "update": "datum"
+        },
+        {
+          "events": "@marcadorHover:mouseout",
+          "update": "null"
+        }
+      ]
+    },
+    {
+      "name": "visivel",
+      "update": "partidaHover?1:0"
+    },
+    {
+      "name": "tipW",
+      "update": "min(240,width*0.65)"
+    },
+    {
+      "name": "tipH",
+      "update": "min(134,height-4)"
+    },
+    {
+      "name": "tipX",
+      "update": "partidaHover?clamp(partidaHover.Jogo<=nJogos/2?scale('x',partidaHover.Jogo)+15:scale('x',partidaHover.Jogo)-tipW-15,2,max(2,width-tipW-2)):0"
+    },
+    {
+      "name": "tipY",
+      "update": "partidaHover?clamp(scale('y',partidaHover.Acumulado)-tipH/2,2,max(2,height-tipH-2)):0"
+    },
+    {
+      "name": "corResultado",
+      "update": "partidaHover?(partidaHover.Resultado==='Vitória'?'#F52648':partidaHover.Resultado==='Empate'?'#E1DDD5':'#92929C'):'#FFFFFF'"
+    }
+  ],
+  "data": [
+    {"name": "dataset"},
+    {
+      "name": "jogos",
+      "source": "dataset",
+      "transform": [
+        {
+          "type": "formula",
+          "expr": "toDate(datum.Data)",
+          "as": "DataJogo"
+        },
+        {
+          "type": "window",
+          "sort": {
+            "field": ["DataJogo", "IDPartida"],
+            "order": ["ascending", "ascending"]
+          },
+          "ops": ["row_number", "sum"],
+          "fields": [null, "Pontos Conquistados"],
+          "as": ["Jogo", "Acumulado"],
+          "frame": [null, 0]
+        },
+        {
+          "type": "formula",
+          "expr": "datum.Jogo*3",
+          "as": "Maximo"
+        }
+      ]
+    },
+    {
+      "name": "curva",
+      "transform": [
+        {
+          "type": "sequence",
+          "start": 0,
+          "stop": {
+            "signal": "max(0,(nJogos-1)*subdivisoes+1)"
+          },
+          "step": 1,
+          "as": "i"
+        },
+        {
+          "type": "formula",
+          "expr": "1+datum.i/subdivisoes",
+          "as": "X"
+        },
+        {
+          "type": "formula",
+          "expr": "floor(datum.X)",
+          "as": "A"
+        },
+        {
+          "type": "formula",
+          "expr": "min(datum.A+1,nJogos)",
+          "as": "B"
+        },
+        {
+          "type": "lookup",
+          "from": "jogos",
+          "key": "Jogo",
+          "fields": ["A"],
+          "values": ["Acumulado"],
+          "as": ["Y0"]
+        },
+        {
+          "type": "lookup",
+          "from": "jogos",
+          "key": "Jogo",
+          "fields": ["B"],
+          "values": ["Acumulado"],
+          "as": ["Y1"]
+        },
+        {
+          "type": "formula",
+          "expr": "datum.X-datum.A",
+          "as": "T"
+        },
+        {
+          "type": "formula",
+          "expr": "datum.Y0+(datum.Y1-datum.Y0)*(datum.T*datum.T*(3-2*datum.T))",
+          "as": "Y"
+        }
+      ]
+    },
+    {
+      "name": "rastro",
+      "source": "curva",
+      "transform": [
+        {
+          "type": "filter",
+          "expr": "datum.i<=cursor && datum.i>=cursor-65"
+        }
+      ]
+    },
+    {
+      "name": "luz",
+      "source": "curva",
+      "transform": [
+        {
+          "type": "filter",
+          "expr": "datum.i===cursor"
+        }
+      ]
+    },
+    {
+      "name": "final",
+      "source": "jogos",
+      "transform": [
+        {
+          "type": "filter",
+          "expr": "datum.Jogo===nJogos"
+        }
+      ]
+    }
+  ],
+  "scales": [
+    {
+      "name": "x",
+      "type": "linear",
+      "domain": {
+        "signal": "[1,max(2,nJogos)]"
+      },
+      "range": "width",
+      "zero": false
+    },
+    {
+      "name": "y",
+      "type": "linear",
+      "domain": {
+        "data": "jogos",
+        "field": "Acumulado"
+      },
+      "range": "height",
+      "zero": true,
+      "nice": true
+    },
+    {
+      "name": "resultado",
+      "type": "ordinal",
+      "domain": ["Vitória", "Empate", "Derrota"],
+      "range": ["#F12C46", "#E1DDD5", "#777780"]
+    }
+  ],
+  "axes": [
+    {
+      "scale": "x",
+      "orient": "bottom",
+      "tickCount": 8,
+      "labelColor": "#9C9CA5",
+      "labelFontSize": 10,
+      "domain": false,
+      "ticks": false,
+      "format": "d",
+      "title": "Partidas",
+      "titleColor": "#9C9CA5"
+    },
+    {
+      "scale": "y",
+      "orient": "left",
+      "grid": true,
+      "gridColor": "#27272D",
+      "gridOpacity": 0.4,
+      "labelColor": "#9C9CA5",
+      "domain": false,
+      "ticks": false,
+      "tickCount": 5
+    }
+  ],
+  "marks": [
+    {
+      "type": "area",
+      "from": {"data": "curva"},
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"scale": "x", "field": "X"},
+          "y": {"scale": "y", "field": "Y"},
+          "y2": {"scale": "y", "value": 0},
+          "fill": {
+            "value": {
+              "gradient": "linear",
+              "x1": 0,
+              "y1": 0,
+              "x2": 0,
+              "y2": 1,
+              "stops": [
+                {"offset": 0, "color": "#681123"},
+                {"offset": 1, "color": "#111115"}
+              ]
+            }
+          },
+          "opacity": {"value": 0.6}
+        }
+      }
+    },
+    {
+      "type": "line",
+      "from": {"data": "curva"},
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"scale": "x", "field": "X"},
+          "y": {"scale": "y", "field": "Y"},
+          "stroke": {"value": "#E6213D"},
+          "strokeWidth": {"value": 2.8},
+          "strokeCap": {"value": "round"},
+          "strokeJoin": {"value": "round"}
+        }
+      }
+    },
+    {
+      "type": "symbol",
+      "from": {"data": "jogos"},
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"scale": "x", "field": "Jogo"},
+          "y": {"scale": "y", "field": "Acumulado"},
+          "size": {"value": 40},
+          "fill": {
+            "scale": "resultado",
+            "field": "Resultado"
+          }
+        }
+      }
+    },
+    {
+      "type": "line",
+      "from": {"data": "rastro"},
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"scale": "x", "field": "X"},
+          "y": {"scale": "y", "field": "Y"},
+          "stroke": {"value": "#FF1744"},
+          "strokeWidth": {"value": 14},
+          "strokeOpacity": {
+            "signal": "visivel?0.03:0.12"
+          },
+          "strokeCap": {"value": "round"}
+        }
+      }
+    },
+    {
+      "type": "line",
+      "from": {"data": "rastro"},
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"scale": "x", "field": "X"},
+          "y": {"scale": "y", "field": "Y"},
+          "stroke": {"value": "#FF5B77"},
+          "strokeWidth": {"value": 6},
+          "strokeOpacity": {
+            "signal": "visivel?0.13:0.55"
+          },
+          "strokeCap": {"value": "round"}
+        }
+      }
+    },
+    {
+      "type": "line",
+      "from": {"data": "rastro"},
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"scale": "x", "field": "X"},
+          "y": {"scale": "y", "field": "Y"},
+          "stroke": {"value": "#FFE5EB"},
+          "strokeWidth": {"value": 2},
+          "strokeOpacity": {
+            "signal": "visivel?0.2:1"
+          },
+          "strokeCap": {"value": "round"}
+        }
+      }
+    },
+    {
+      "type": "symbol",
+      "from": {"data": "luz"},
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"scale": "x", "field": "X"},
+          "y": {"scale": "y", "field": "Y"},
+          "size": {"value": 300},
+          "fill": {"value": "#FF1744"},
+          "opacity": {
+            "signal": "visivel?0.05:0.2"
+          }
+        }
+      }
+    },
+    {
+      "type": "symbol",
+      "from": {"data": "luz"},
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"scale": "x", "field": "X"},
+          "y": {"scale": "y", "field": "Y"},
+          "size": {"value": 55},
+          "fill": {"value": "#FFFFFF"},
+          "opacity": {
+            "signal": "visivel?0.2:1"
+          }
+        }
+      }
+    },
+    {
+      "type": "text",
+      "from": {"data": "final"},
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"scale": "x", "field": "Jogo"},
+          "y": {"scale": "y", "field": "Acumulado"},
+          "dx": {"value": -6},
+          "dy": {"value": -12},
+          "align": {"value": "right"},
+          "text": {
+            "signal": "datum.Acumulado+' pts'"
+          },
+          "fontSize": {"value": 15},
+          "fontWeight": {"value": "bold"},
+          "fill": {"value": "#FFFFFF"}
+        }
+      }
+    },
+    {
+      "type": "rule",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "partidaHover?scale('x',partidaHover.Jogo):0"
+          },
+          "y": {
+            "signal": "partidaHover?scale('y',partidaHover.Acumulado):0"
+          },
+          "y2": {"signal": "height"},
+          "stroke": {"value": "#FFFFFF"},
+          "strokeDash": {"value": [3,4]},
+          "strokeWidth": {"value": 1},
+          "opacity": {"signal": "visivel*0.25"}
+        }
+      }
+    },
+    {
+      "type": "symbol",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "partidaHover?scale('x',partidaHover.Jogo):0"
+          },
+          "y": {
+            "signal": "partidaHover?scale('y',partidaHover.Acumulado):0"
+          },
+          "size": {"value": 400},
+          "fill": {"signal": "corResultado"},
+          "opacity": {"signal": "visivel*0.18"}
+        }
+      }
+    },
+    {
+      "type": "symbol",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "partidaHover?scale('x',partidaHover.Jogo):0"
+          },
+          "y": {
+            "signal": "partidaHover?scale('y',partidaHover.Acumulado):0"
+          },
+          "size": {"value": 95},
+          "fill": {"signal": "corResultado"},
+          "stroke": {"value": "#FFFFFF"},
+          "strokeWidth": {"value": 1.5},
+          "opacity": {"signal": "visivel"}
+        }
+      }
+    },
+    {
+      "name": "marcadorHover",
+      "type": "symbol",
+      "from": {"data": "jogos"},
+      "encode": {
+        "update": {
+          "x": {"scale": "x", "field": "Jogo"},
+          "y": {"scale": "y", "field": "Acumulado"},
+          "size": {
+            "signal": "min(300,max(60,pow(width/max(1,nJogos-1)*0.95,2)))"
+          },
+          "fill": {"value": "#FFFFFF"},
+          "fillOpacity": {"value": 0.001},
+          "cursor": {"value": "pointer"}
+        }
+      }
+    },
+    {
+      "type": "rect",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"signal": "tipX+2"},
+          "y": {"signal": "tipY+3"},
+          "width": {"signal": "tipW"},
+          "height": {"signal": "tipH"},
+          "cornerRadius": {"value": 7},
+          "fill": {"value": "#000000"},
+          "opacity": {"signal": "visivel*0.5"}
+        }
+      }
+    },
+    {
+      "type": "rect",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"signal": "tipX"},
+          "y": {"signal": "tipY"},
+          "width": {"signal": "tipW"},
+          "height": {"signal": "tipH"},
+          "cornerRadius": {"value": 7},
+          "fill": {"value": "#19171D"},
+          "stroke": {"value": "#662237"},
+          "strokeWidth": {"value": 1},
+          "opacity": {"signal": "visivel"}
+        }
+      }
+    },
+    {
+      "type": "rect",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"signal": "tipX+5"},
+          "y": {"signal": "tipY+8"},
+          "width": {"value": 2},
+          "height": {"signal": "tipH-16"},
+          "cornerRadius": {"value": 2},
+          "fill": {"value": "#F52648"},
+          "opacity": {"signal": "visivel"}
+        }
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"signal": "tipX+13"},
+          "y": {"signal": "tipY+tipH*0.10"},
+          "text": {
+            "signal": "partidaHover?'Partida '+partidaHover.Jogo+'  /  '+partidaHover.Local:''"
+          },
+          "baseline": {"value": "middle"},
+          "font": {"value": "Segoe UI"},
+          "fontSize": {"value": 10},
+          "fill": {"value": "#A5A1AB"},
+          "opacity": {"signal": "visivel"}
+        }
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"signal": "tipX+tipW-10"},
+          "y": {"signal": "tipY+tipH*0.10"},
+          "text": {
+            "signal": "partidaHover?utcFormat(partidaHover.DataJogo,'%d/%m/%Y'):''"
+          },
+          "align": {"value": "right"},
+          "baseline": {"value": "middle"},
+          "fontSize": {"value": 9},
+          "fill": {"value": "#A5A1AB"},
+          "opacity": {"signal": "visivel"}
+        }
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"signal": "tipX+13"},
+          "y": {"signal": "tipY+tipH*0.25"},
+          "text": {
+            "signal": "partidaHover?'Flamengo × '+partidaHover.Adversario:''"
+          },
+          "limit": {"signal": "tipW-23"},
+          "baseline": {"value": "middle"},
+          "font": {"value": "Segoe UI"},
+          "fontSize": {"value": 12},
+          "fontWeight": {"value": 600},
+          "fill": {"value": "#FFFFFF"},
+          "opacity": {"signal": "visivel"}
+        }
+      }
+    },
+    {
+      "type": "rule",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"signal": "tipX+13"},
+          "x2": {"signal": "tipX+tipW-10"},
+          "y": {"signal": "tipY+tipH*0.36"},
+          "stroke": {"value": "#38323B"},
+          "opacity": {"signal": "visivel"}
+        }
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"signal": "tipX+13"},
+          "y": {"signal": "tipY+tipH*0.51"},
+          "text": {
+            "signal": "partidaHover?partidaHover.Acumulado:''"
+          },
+          "baseline": {"value": "middle"},
+          "font": {"value": "Segoe UI"},
+          "fontSize": {"value": 25},
+          "fontWeight": {"value": "bold"},
+          "fill": {"value": "#F52648"},
+          "opacity": {"signal": "visivel"}
+        }
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"signal": "tipX+13"},
+          "y": {"signal": "tipY+tipH*0.66"},
+          "text": {"value": "Pontos acumulados"},
+          "fontSize": {"value": 10},
+          "fill": {"value": "#A5A1AB"},
+          "opacity": {"signal": "visivel"}
+        }
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"signal": "tipX+tipW-13"},
+          "y": {"signal": "tipY+tipH*0.51"},
+          "text": {
+            "signal": "partidaHover?partidaHover.GolsPro+' × '+partidaHover.GolsContra:''"
+          },
+          "align": {"value": "right"},
+          "baseline": {"value": "middle"},
+          "fontSize": {"value": 22},
+          "fontWeight": {"value": "bold"},
+          "fill": {"value": "#FFFFFF"},
+          "opacity": {"signal": "visivel"}
+        }
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"signal": "tipX+tipW-13"},
+          "y": {"signal": "tipY+tipH*0.66"},
+          "text": {"value": "Placar"},
+          "align": {"value": "right"},
+          "fontSize": {"value": 10},
+          "fill": {"value": "#A5A1AB"},
+          "opacity": {"signal": "visivel"}
+        }
+      }
+    },
+    {
+      "type": "rule",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"signal": "tipX+13"},
+          "x2": {"signal": "tipX+tipW-10"},
+          "y": {"signal": "tipY+tipH*0.73"},
+          "stroke": {"value": "#38323B"},
+          "opacity": {"signal": "visivel"}
+        }
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"signal": "tipX+13"},
+          "y": {"signal": "tipY+tipH*0.87"},
+          "text": {
+            "signal": "partidaHover?partidaHover.Resultado:''"
+          },
+          "baseline": {"value": "middle"},
+          "font": {"value": "Segoe UI"},
+          "fontSize": {"value": 12},
+          "fontWeight": {"value": "bold"},
+          "fill": {"signal": "corResultado"},
+          "opacity": {"signal": "visivel"}
+        }
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"signal": "tipX+tipW-13"},
+          "y": {"signal": "tipY+tipH*0.87"},
+          "text": {
+            "signal": "partidaHover?'+'+partidaHover['Pontos Conquistados']+(partidaHover['Pontos Conquistados']===1?' ponto':' pontos'):''"
+          },
+          "align": {"value": "right"},
+          "baseline": {"value": "middle"},
+          "fontSize": {"value": 12},
+          "fontWeight": {"value": 600},
+          "fill": {"value": "#FFFFFF"},
+          "opacity": {"signal": "visivel"}
+        }
+      }
+    }
+  ]
+}
