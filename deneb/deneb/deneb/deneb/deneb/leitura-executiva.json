@@ -1,0 +1,178 @@
+{
+  "background": null,
+  "autosize": {
+    "type": "fit",
+    "contains": "padding",
+    "resize": true
+  },
+  "padding": 6,
+  "data": [
+    {
+      "name": "dataset"
+    },
+    {
+      "name": "linhasTexto",
+      "transform": [
+        {
+          "type": "sequence",
+          "start": 0,
+          "stop": {
+            "signal": "length(linhas)"
+          },
+          "step": 1,
+          "as": "i"
+        }
+      ]
+    }
+  ],
+  "signals": [
+    {
+      "name": "inicio",
+      "init": "now()"
+    },
+    {
+      "name": "tempo",
+      "init": "now()",
+      "on": [
+        {
+          "events": "timer{30}",
+          "update": "now()"
+        }
+      ]
+    },
+    {
+      "name": "mensagem",
+      "update": "length(data('dataset')) && isValid(data('dataset')[0]['Leitura Executiva']) ? toString(data('dataset')[0]['Leitura Executiva']) : 'Não há dados disponíveis para a seleção atual.'"
+    },
+    {
+      "name": "tamanhoFonte",
+      "update": "clamp(sqrt(max(1,(width-30)*(height-8))/(max(length(mensagem),1)*0.90)),11,15)"
+    },
+    {
+      "name": "caracteres",
+      "update": "max(10,floor((width-30)/(tamanhoFonte*0.57)))"
+    },
+    {
+      "name": "linhas",
+      "update": "split(trim(replace(mensagem,regexp('(.{1,'+caracteres+'})([ ]+|$)','g'),'$1\\n')),'\\n')"
+    },
+    {
+      "name": "alturaLinha",
+      "update": "tamanhoFonte*1.55"
+    },
+    {
+      "name": "inicioTexto",
+      "update": "max(5,(height-length(linhas)*alturaLinha)/2)"
+    },
+    {
+      "name": "alturaLateral",
+      "update": "max(5,min(height-inicioTexto,length(linhas)*alturaLinha))"
+    },
+    {
+      "name": "movimento",
+      "update": "((tempo-inicio)%3500)/3500"
+    }
+  ],
+  "marks": [
+    {
+      "type": "rect",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"value": 4},
+          "y": {"signal": "inicioTexto"},
+          "width": {"value": 2},
+          "height": {"signal": "alturaLateral"},
+          "cornerRadius": {"value": 2},
+          "fill": {"value": "#84132A"}
+        }
+      }
+    },
+    {
+      "type": "rect",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"value": 1},
+          "y": {
+            "signal": "inicioTexto+movimento*max(0,alturaLateral-22)"
+          },
+          "width": {"value": 8},
+          "height": {
+            "signal": "min(22,alturaLateral)"
+          },
+          "cornerRadius": {"value": 5},
+          "fill": {"value": "#FF1744"},
+          "opacity": {"value": 0.15}
+        }
+      }
+    },
+    {
+      "type": "rect",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"value": 4},
+          "y": {
+            "signal": "inicioTexto+movimento*max(0,alturaLateral-18)"
+          },
+          "width": {"value": 2},
+          "height": {
+            "signal": "min(18,alturaLateral)"
+          },
+          "cornerRadius": {"value": 2},
+          "fill": {
+            "value": {
+              "gradient": "linear",
+              "x1": 0,
+              "y1": 0,
+              "x2": 0,
+              "y2": 1,
+              "stops": [
+                {
+                  "offset": 0,
+                  "color": "#A01632"
+                },
+                {
+                  "offset": 0.6,
+                  "color": "#FF3655"
+                },
+                {
+                  "offset": 1,
+                  "color": "#FFFFFF"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "text",
+      "from": {"data": "linhasTexto"},
+      "encode": {
+        "update": {
+          "x": {"value": 20},
+          "y": {
+            "signal": "inicioTexto+datum.i*alturaLinha"
+          },
+          "text": {
+            "signal": "linhas[datum.i]"
+          },
+          "font": {"value": "Segoe UI"},
+          "fontWeight": {"value": 400},
+          "fontSize": {"signal": "tamanhoFonte"},
+          "fill": {"value": "#E3E0E6"},
+          "align": {"value": "left"},
+          "baseline": {"value": "top"},
+          "opacity": {
+            "signal": "clamp((tempo-inicio-datum.i*180)/600,0,1)"
+          },
+          "tooltip": {
+            "signal": "mensagem"
+          }
+        }
+      }
+    }
+  ]
+}
