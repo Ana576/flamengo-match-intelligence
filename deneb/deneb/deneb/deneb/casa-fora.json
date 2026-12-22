@@ -1,0 +1,301 @@
+{
+  "background": null,
+  "autosize": {
+    "type": "fit",
+    "contains": "padding",
+    "resize": true
+  },
+  "padding": 5,
+  "signals": [
+    {
+      "name": "inicio",
+      "init": "now()"
+    },
+    {
+      "name": "tempo",
+      "init": "now()",
+      "on": [
+        {
+          "events": "timer{30}",
+          "update": "now()"
+        }
+      ]
+    },
+    {
+      "name": "centro",
+      "update": "width/2"
+    },
+    {
+      "name": "separacao",
+      "update": "min(43,width*0.16)"
+    },
+    {
+      "name": "baseCasa",
+      "update": "centro-separacao"
+    },
+    {
+      "name": "baseFora",
+      "update": "centro+separacao"
+    },
+    {
+      "name": "larguraBarra",
+      "update": "max(1,baseCasa-8)"
+    },
+    {
+      "name": "cabecalho",
+      "update": "min(40,height*0.25)"
+    },
+    {
+      "name": "passo",
+      "update": "max(1,(height-cabecalho-8)/5)"
+    }
+  ],
+  "data": [
+    {
+      "name": "dataset"
+    },
+    {
+      "name": "locais",
+      "source": "dataset",
+      "transform": [
+        {
+          "type": "formula",
+          "as": "Lado",
+          "expr": "indexof(['casa','mandante'],lower(datum.Local))>=0?'Casa':indexof(['fora','visitante'],lower(datum.Local))>=0?'Fora':'Outro'"
+        },
+        {
+          "type": "filter",
+          "expr": "datum.Lado!=='Outro'"
+        }
+      ]
+    },
+    {
+      "name": "indicadores",
+      "values": [
+        {"Ordem": 0, "Rotulo": "Pontos"},
+        {"Ordem": 1, "Rotulo": "Vitórias"},
+        {"Ordem": 2, "Rotulo": "Gols pró"},
+        {"Ordem": 3, "Rotulo": "Gols contra"},
+        {"Ordem": 4, "Rotulo": "Aproveit."}
+      ]
+    },
+    {
+      "name": "comparativo",
+      "source": "locais",
+      "transform": [
+        {
+          "type": "fold",
+          "fields": [
+            "Pontos Conquistados",
+            "Vitórias",
+            "Gols Marcados",
+            "Gols Sofridos",
+            "Aproveitamento %"
+          ],
+          "as": ["Indicador", "Valor"]
+        },
+        {
+          "type": "formula",
+          "as": "Ordem",
+          "expr": "datum.Indicador==='Pontos Conquistados'?0:datum.Indicador==='Vitórias'?1:datum.Indicador==='Gols Marcados'?2:datum.Indicador==='Gols Sofridos'?3:4"
+        },
+        {
+          "type": "formula",
+          "as": "Numero",
+          "expr": "isValid(datum.Valor)?toNumber(datum.Valor):0"
+        },
+        {
+          "type": "joinaggregate",
+          "groupby": ["Indicador"],
+          "fields": ["Numero"],
+          "ops": ["max"],
+          "as": ["Maximo"]
+        },
+        {
+          "type": "formula",
+          "as": "Proporcao",
+          "expr": "datum.Ordem===4?clamp(datum.Numero,0,1):datum.Numero/max(1,datum.Maximo)"
+        },
+        {
+          "type": "formula",
+          "as": "ValorTexto",
+          "expr": "datum.Ordem===4?replace(format(datum.Numero,'.1%'),'.',','):format(datum.Numero,'d')"
+        }
+      ]
+    }
+  ],
+  "marks": [
+    {
+      "type": "text",
+      "from": {"data": "locais"},
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "datum.Lado==='Casa'?baseCasa/2:baseFora+(width-baseFora)/2"
+          },
+          "y": {"value": 2},
+          "text": {"field": "Lado"},
+          "align": {"value": "center"},
+          "baseline": {"value": "top"},
+          "font": {"value": "Segoe UI"},
+          "fontSize": {"value": 15},
+          "fontWeight": {"value": 600},
+          "fill": {
+            "signal": "datum.Lado==='Casa'?'#F52648':'#D0CDD0'"
+          }
+        }
+      }
+    },
+    {
+      "type": "text",
+      "from": {"data": "locais"},
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "datum.Lado==='Casa'?baseCasa/2:baseFora+(width-baseFora)/2"
+          },
+          "y": {"value": 23},
+          "text": {
+            "signal": "datum.Jogos+' jogos'"
+          },
+          "align": {"value": "center"},
+          "baseline": {"value": "top"},
+          "fontSize": {"value": 10},
+          "fill": {"value": "#96929D"},
+          "font": {"value": "Segoe UI"}
+        }
+      }
+    },
+    {
+      "type": "text",
+      "from": {"data": "indicadores"},
+      "encode": {
+        "update": {
+          "x": {"signal": "centro"},
+          "y": {
+            "signal": "cabecalho+(datum.Ordem+0.5)*passo"
+          },
+          "text": {"field": "Rotulo"},
+          "align": {"value": "center"},
+          "baseline": {"value": "middle"},
+          "font": {"value": "Segoe UI"},
+          "fontSize": {"value": 10},
+          "fill": {"value": "#C0BDC5"}
+        }
+      }
+    },
+    {
+      "type": "rect",
+      "from": {"data": "comparativo"},
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "datum.Lado==='Casa'?baseCasa-larguraBarra:baseFora"
+          },
+          "y": {
+            "signal": "cabecalho+(datum.Ordem+0.5)*passo+4"
+          },
+          "width": {"signal": "larguraBarra"},
+          "height": {"value": 5},
+          "cornerRadius": {"value": 3},
+          "fill": {"value": "#29262D"}
+        }
+      }
+    },
+    {
+      "type": "rect",
+      "from": {"data": "comparativo"},
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "datum.Lado==='Casa'?baseCasa-larguraBarra*datum.Proporcao:baseFora"
+          },
+          "y": {
+            "signal": "cabecalho+(datum.Ordem+0.5)*passo+4"
+          },
+          "width": {
+            "signal": "larguraBarra*datum.Proporcao"
+          },
+          "height": {"value": 5},
+          "cornerRadius": {"value": 3},
+          "fill": {
+            "signal": "datum.Lado==='Casa'?'#DF1938':'#A5A1AB'"
+          },
+          "tooltip": {
+            "signal": "{'Local':datum.Lado,'Indicador':datum.Indicador,'Valor':datum.ValorTexto}"
+          }
+        }
+      }
+    },
+    {
+      "type": "rect",
+      "from": {"data": "comparativo"},
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "datum.Lado==='Casa'?baseCasa-min(7,larguraBarra*datum.Proporcao)-max(0,larguraBarra*datum.Proporcao-7)*(((tempo-inicio)/4500+datum.Ordem*0.13)%1):baseFora+max(0,larguraBarra*datum.Proporcao-7)*(((tempo-inicio)/4500+datum.Ordem*0.13)%1)"
+          },
+          "y": {
+            "signal": "cabecalho+(datum.Ordem+0.5)*passo+3"
+          },
+          "width": {
+            "signal": "min(7,larguraBarra*datum.Proporcao)"
+          },
+          "height": {"value": 7},
+          "cornerRadius": {"value": 3},
+          "fill": {
+            "signal": "datum.Lado==='Casa'?'#FF5974':'#FFFFFF'"
+          },
+          "opacity": {"value": 0.4}
+        }
+      }
+    },
+    {
+      "type": "rect",
+      "from": {"data": "comparativo"},
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "datum.Lado==='Casa'?baseCasa-min(5,larguraBarra*datum.Proporcao)-max(0,larguraBarra*datum.Proporcao-5)*(((tempo-inicio)/4500+datum.Ordem*0.13)%1):baseFora+max(0,larguraBarra*datum.Proporcao-5)*(((tempo-inicio)/4500+datum.Ordem*0.13)%1)"
+          },
+          "y": {
+            "signal": "cabecalho+(datum.Ordem+0.5)*passo+4"
+          },
+          "width": {
+            "signal": "min(5,larguraBarra*datum.Proporcao)"
+          },
+          "height": {"value": 5},
+          "cornerRadius": {"value": 3},
+          "fill": {"value": "#FFFFFF"},
+          "opacity": {"value": 0.8}
+        }
+      }
+    },
+    {
+      "type": "text",
+      "from": {"data": "comparativo"},
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "datum.Lado==='Casa'?baseCasa:baseFora"
+          },
+          "y": {
+            "signal": "cabecalho+(datum.Ordem+0.5)*passo-5"
+          },
+          "text": {"field": "ValorTexto"},
+          "align": {
+            "signal": "datum.Lado==='Casa'?'right':'left'"
+          },
+          "baseline": {"value": "middle"},
+          "font": {"value": "Segoe UI"},
+          "fontSize": {"value": 12},
+          "fontWeight": {"value": 600},
+          "fill": {"value": "#FFFFFF"}
+        }
+      }
+    }
+  ]
+}
