@@ -1,0 +1,142 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="1200"
+     height="320"
+     viewBox="0 0 1200 320">
+
+  <defs>
+    <linearGradient id="background">
+      <stop offset="0" stop-color="#09090C"/>
+      <stop offset="1" stop-color="#20090F"/>
+    </linearGradient>
+
+    <radialGradient id="glow">
+      <stop offset="0" stop-color="#C9102D" stop-opacity=".24"/>
+      <stop offset="1" stop-color="#C9102D" stop-opacity="0"/>
+    </radialGradient>
+
+    <filter id="light">
+      <feGaussianBlur stdDeviation="4"/>
+    </filter>
+  </defs>
+
+  <rect width="1200" height="320" rx="16" fill="url(#background)"/>
+
+  <circle cx="1000" cy="160" r="240" fill="url(#glow)"/>
+
+  <path d="M0 318 H1200" stroke="#A5102B" stroke-width="2"/>
+
+  <rect x="42" y="50" width="3" height="135" rx="2" fill="#E52643"/>
+
+  <g font-family="Segoe UI, Arial, sans-serif">
+
+    <text x="65" y="88"
+          font-size="52"
+          font-weight="300"
+          fill="#FFFFFF">
+      Flamengo
+    </text>
+
+    <text x="65" y="133"
+          font-size="30"
+          font-weight="400"
+          fill="#E52643">
+      Match Intelligence
+    </text>
+
+    <text x="65" y="171"
+          font-size="14"
+          fill="#A4A0A8">
+      Brasileirão 2026 · Sports Analytics · Power BI
+    </text>
+
+    <text x="65" y="226"
+          font-size="15"
+          fill="#FFFFFF">
+      Explorar painel interativo →
+    </text>
+
+    <text x="65" y="280"
+          font-size="12"
+          letter-spacing="2"
+          fill="#A4A0A8">
+      Ana Rodrigues
+    </text>
+
+  </g>
+
+  <g transform="translate(950 160)">
+
+    <circle r="95"
+            fill="none"
+            stroke="#39242B"
+            stroke-width="15"/>
+
+    <g transform="rotate(-90)">
+      <circle r="95"
+              fill="none"
+              stroke="#E52643"
+              stroke-width="15"
+              stroke-linecap="round"
+              stroke-dasharray="365 597"/>
+
+      <circle r="95"
+              fill="none"
+              stroke="#D0CDD0"
+              stroke-width="15"
+              stroke-linecap="round"
+              stroke-dasharray="145 597"
+              stroke-dashoffset="-382"/>
+
+      <circle r="95"
+              fill="none"
+              stroke="#68646D"
+              stroke-width="15"
+              stroke-linecap="round"
+              stroke-dasharray="46 597"
+              stroke-dashoffset="-544"/>
+
+      <g>
+        <circle r="107"
+                fill="none"
+                stroke="#FF3655"
+                stroke-width="9"
+                stroke-dasharray="36 672"
+                filter="url(#light)"/>
+
+        <circle r="107"
+                fill="none"
+                stroke="#FFFFFF"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-dasharray="36 672"/>
+
+        <animateTransform
+          attributeName="transform"
+          type="rotate"
+          from="0"
+          to="360"
+          dur="7s"
+          repeatCount="indefinite"/>
+      </g>
+    </g>
+
+    <text y="-6"
+          text-anchor="middle"
+          font-family="Segoe UI, Arial, sans-serif"
+          font-size="48"
+          font-weight="300"
+          fill="#FFFFFF">
+      82
+    </text>
+
+    <text y="22"
+          text-anchor="middle"
+          font-family="Segoe UI, Arial, sans-serif"
+          font-size="14"
+          fill="#A4A0A8">
+      Pontos
+    </text>
+
+  </g>
+
+</svg>
