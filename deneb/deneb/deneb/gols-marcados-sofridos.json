@@ -1,0 +1,565 @@
+{
+  "background": null,
+  "autosize": {
+    "type": "fit",
+    "contains": "padding",
+    "resize": true
+  },
+  "padding": {
+    "left": 5,
+    "right": 8,
+    "top": 20,
+    "bottom": 5
+  },
+  "signals": [
+    {
+      "name": "inicio",
+      "init": "now()"
+    },
+    {
+      "name": "tempo",
+      "init": "now()",
+      "on": [
+        {
+          "events": "timer{30}",
+          "update": "now()"
+        }
+      ]
+    },
+    {
+      "name": "n",
+      "update": "length(data('partidas'))"
+    },
+    {
+      "name": "pulso",
+      "update": "((tempo-inicio)%6500)/6500*(n+8)-4"
+    },
+    {
+      "name": "limite",
+      "update": "length(data('maximos'))?max(1,data('maximos')[0].MaxPro,data('maximos')[0].MaxContra)+0.5:1"
+    },
+    {
+      "name": "partidaHover",
+      "value": null,
+      "on": [
+        {
+          "events": "@alvo:mouseover",
+          "update": "datum"
+        },
+        {
+          "events": "@alvo:mouseout",
+          "update": "null"
+        }
+      ]
+    },
+    {
+      "name": "tipW",
+      "update": "min(220,width*0.65)"
+    },
+    {
+      "name": "tipH",
+      "update": "min(112,height-4)"
+    },
+    {
+      "name": "tipX",
+      "update": "partidaHover?clamp(partidaHover.Jogo<=n/2?scale('x',partidaHover.Jogo)+bandwidth('x')+10:scale('x',partidaHover.Jogo)-tipW-10,2,max(2,width-tipW-2)):0"
+    },
+    {
+      "name": "tipY",
+      "update": "max(2,(height-tipH)/2)"
+    },
+    {
+      "name": "visivel",
+      "update": "partidaHover?1:0"
+    },
+    {
+      "name": "saldo",
+      "update": "partidaHover?partidaHover.Pro-partidaHover.Contra:0"
+    },
+    {
+      "name": "resultado",
+      "update": "saldo>0?'Vitória':saldo===0?'Empate':'Derrota'"
+    },
+    {
+      "name": "pontos",
+      "update": "saldo>0?3:saldo===0?1:0"
+    },
+    {
+      "name": "analise",
+      "update": "partidaHover?(saldo>0?'Vitória por '+saldo+(saldo===1?' gol.':' gols.'):saldo<0?'Derrota por '+abs(saldo)+(saldo===-1?' gol.':' gols.'):'Equilíbrio no placar.')+ (partidaHover.Contra===0?' Sem sofrer gols.':''):''"
+    }
+  ],
+  "data": [
+    {
+      "name": "dataset"
+    },
+    {
+      "name": "partidas",
+      "source": "dataset",
+      "transform": [
+        {
+          "type": "formula",
+          "as": "Pro",
+          "expr": "toNumber(datum['Gols Marcados'])"
+        },
+        {
+          "type": "formula",
+          "as": "Contra",
+          "expr": "toNumber(datum['Gols Sofridos'])"
+        },
+        {
+          "type": "window",
+          "sort": {
+            "field": ["Data", "IDPartida"],
+            "order": ["ascending", "ascending"]
+          },
+          "ops": ["row_number"],
+          "as": ["Jogo"]
+        }
+      ]
+    },
+    {
+      "name": "maximos",
+      "source": "partidas",
+      "transform": [
+        {
+          "type": "aggregate",
+          "fields": ["Pro", "Contra"],
+          "ops": ["max", "max"],
+          "as": ["MaxPro", "MaxContra"]
+        }
+      ]
+    },
+    {
+      "name": "barras",
+      "source": "partidas",
+      "transform": [
+        {
+          "type": "fold",
+          "fields": ["Pro", "Contra"],
+          "as": ["Tipo", "Gols"]
+        },
+        {
+          "type": "formula",
+          "as": "Valor",
+          "expr": "datum.Tipo==='Pro'?datum.Gols:-datum.Gols"
+        }
+      ]
+    },
+    {
+      "name": "rotulos",
+      "source": "partidas",
+      "transform": [
+        {
+          "type": "filter",
+          "expr": "datum.Jogo===1 || datum.Jogo%5===0"
+        }
+      ]
+    },
+    {
+      "name": "legenda",
+      "values": [
+        {
+          "i": 0,
+          "Rotulo": "Marcados",
+          "Cor": "#F52648"
+        },
+        {
+          "i": 1,
+          "Rotulo": "Sofridos",
+          "Cor": "#A3A0A9"
+        }
+      ]
+    }
+  ],
+  "scales": [
+    {
+      "name": "x",
+      "type": "band",
+      "domain": {
+        "data": "partidas",
+        "field": "Jogo",
+        "sort": true
+      },
+      "range": "width",
+      "paddingInner": 0.28,
+      "paddingOuter": 0.15
+    },
+    {
+      "name": "y",
+      "type": "linear",
+      "domain": {
+        "signal": "[-limite,limite]"
+      },
+      "range": "height",
+      "zero": true
+    }
+  ],
+  "axes": [
+    {
+      "orient": "left",
+      "scale": "y",
+      "grid": true,
+      "gridColor": "#29272D",
+      "gridOpacity": 0.45,
+      "domain": false,
+      "ticks": false,
+      "tickCount": 5,
+      "tickMinStep": 1,
+      "labelColor": "#A7A3AC",
+      "labelFont": "Segoe UI",
+      "labelFontSize": 9,
+      "encode": {
+        "labels": {
+          "update": {
+            "text": {
+              "signal": "abs(datum.value)"
+            }
+          }
+        }
+      }
+    },
+    {
+      "orient": "bottom",
+      "scale": "x",
+      "values": {
+        "signal": "pluck(data('rotulos'),'Jogo')"
+      },
+      "domain": false,
+      "ticks": false,
+      "labelColor": "#A7A3AC",
+      "labelFont": "Segoe UI",
+      "labelFontSize": 9,
+      "labelPadding": 6
+    }
+  ],
+  "marks": [
+    {
+      "type": "rect",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "partidaHover?scale('x',partidaHover.Jogo)-2:0"
+          },
+          "y": {"value": 0},
+          "width": {
+            "signal": "bandwidth('x')+4"
+          },
+          "height": {"signal": "height"},
+          "fill": {"value": "#FFFFFF"},
+          "opacity": {
+            "signal": "visivel*0.07"
+          }
+        }
+      }
+    },
+    {
+      "type": "rule",
+      "encode": {
+        "update": {
+          "x": {"value": 0},
+          "x2": {"signal": "width"},
+          "y": {"scale": "y", "value": 0},
+          "stroke": {"value": "#66616D"}
+        }
+      }
+    },
+    {
+      "type": "rect",
+      "from": {"data": "barras"},
+      "encode": {
+        "update": {
+          "x": {
+            "scale": "x",
+            "field": "Jogo"
+          },
+          "width": {
+            "scale": "x",
+            "band": 1
+          },
+          "y": {
+            "signal": "scale('y',max(0,datum.Valor))"
+          },
+          "y2": {
+            "signal": "scale('y',min(0,datum.Valor))"
+          },
+          "cornerRadius": {"value": 2},
+          "fill": [
+            {
+              "test": "datum.Tipo==='Pro'",
+              "value": {
+                "gradient": "linear",
+                "x1": 0,
+                "y1": 0,
+                "x2": 0,
+                "y2": 1,
+                "stops": [
+                  {"offset": 0, "color": "#F52648"},
+                  {"offset": 1, "color": "#750D20"}
+                ]
+              }
+            },
+            {
+              "value": {
+                "gradient": "linear",
+                "x1": 0,
+                "y1": 0,
+                "x2": 0,
+                "y2": 1,
+                "stops": [
+                  {"offset": 0, "color": "#55515B"},
+                  {"offset": 1, "color": "#B4B0BA"}
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "rect",
+      "from": {"data": "barras"},
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "scale": "x",
+            "field": "Jogo"
+          },
+          "width": {
+            "scale": "x",
+            "band": 1
+          },
+          "y": {
+            "signal": "scale('y',max(0,datum.Valor))"
+          },
+          "y2": {
+            "signal": "scale('y',min(0,datum.Valor))"
+          },
+          "cornerRadius": {"value": 2},
+          "fill": {
+            "signal": "datum.Tipo==='Pro'?'#FFB3C1':'#FFFFFF'"
+          },
+          "opacity": {
+            "signal": "partidaHover?(partidaHover.Jogo===datum.Jogo?0.6:0):0.65*max(0,1-abs(datum.Jogo-pulso)/3)"
+          }
+        }
+      }
+    },
+    {
+      "type": "symbol",
+      "from": {"data": "legenda"},
+      "encode": {
+        "update": {
+          "x": {"signal": "8+datum.i*95"},
+          "y": {"value": -9},
+          "size": {"value": 35},
+          "fill": {"field": "Cor"}
+        }
+      }
+    },
+    {
+      "type": "text",
+      "from": {"data": "legenda"},
+      "encode": {
+        "update": {
+          "x": {"signal": "18+datum.i*95"},
+          "y": {"value": -9},
+          "baseline": {"value": "middle"},
+          "text": {"field": "Rotulo"},
+          "fontSize": {"value": 10},
+          "fill": {"value": "#B9B6BF"}
+        }
+      }
+    },
+    {
+      "name": "alvo",
+      "type": "rect",
+      "from": {"data": "partidas"},
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "scale('x',datum.Jogo)-1"
+          },
+          "width": {
+            "signal": "bandwidth('x')+2"
+          },
+          "y": {"value": 0},
+          "height": {"signal": "height"},
+          "fill": {"value": "#FFFFFF"},
+          "fillOpacity": {"value": 0.001},
+          "cursor": {"value": "pointer"}
+        }
+      }
+    },
+    {
+      "type": "rect",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"signal": "tipX+2"},
+          "y": {"signal": "tipY+3"},
+          "width": {"signal": "tipW"},
+          "height": {"signal": "tipH"},
+          "cornerRadius": {"value": 7},
+          "fill": {"value": "#000000"},
+          "opacity": {"signal": "visivel*0.5"}
+        }
+      }
+    },
+    {
+      "type": "rect",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"signal": "tipX"},
+          "y": {"signal": "tipY"},
+          "width": {"signal": "tipW"},
+          "height": {"signal": "tipH"},
+          "cornerRadius": {"value": 7},
+          "fill": {"value": "#19171D"},
+          "stroke": {"value": "#662237"},
+          "strokeWidth": {"value": 1},
+          "opacity": {"signal": "visivel"}
+        }
+      }
+    },
+    {
+      "type": "rect",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"signal": "tipX+5"},
+          "y": {"signal": "tipY+8"},
+          "width": {"value": 2},
+          "height": {"signal": "tipH-16"},
+          "fill": {"value": "#F52648"},
+          "cornerRadius": {"value": 2},
+          "opacity": {"signal": "visivel"}
+        }
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"signal": "tipX+13"},
+          "y": {"signal": "tipY+tipH*0.13"},
+          "text": {
+            "signal": "partidaHover?'Partida '+partidaHover.Jogo+'  /  '+partidaHover.Local:''"
+          },
+          "font": {"value": "Segoe UI"},
+          "fontSize": {"value": 10},
+          "fill": {"value": "#A5A1AB"},
+          "baseline": {"value": "middle"},
+          "opacity": {"signal": "visivel"}
+        }
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"signal": "tipX+13"},
+          "y": {"signal": "tipY+tipH*0.31"},
+          "text": {
+            "signal": "partidaHover?'Flamengo × '+partidaHover.Adversario:''"
+          },
+          "limit": {"signal": "tipW-23"},
+          "font": {"value": "Segoe UI"},
+          "fontSize": {"value": 12},
+          "fontWeight": {"value": "bold"},
+          "fill": {"value": "#FFFFFF"},
+          "baseline": {"value": "middle"},
+          "opacity": {"signal": "visivel"}
+        }
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"signal": "tipX+13"},
+          "y": {"signal": "tipY+tipH*0.55"},
+          "text": {
+            "signal": "partidaHover?partidaHover.Pro+' × '+partidaHover.Contra:''"
+          },
+          "font": {"value": "Segoe UI"},
+          "fontSize": {"value": 24},
+          "fontWeight": {"value": 600},
+          "fill": {"value": "#FFFFFF"},
+          "baseline": {"value": "middle"},
+          "opacity": {"signal": "visivel"}
+        }
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"signal": "tipX+tipW-10"},
+          "y": {"signal": "tipY+tipH*0.49"},
+          "text": {"signal": "resultado"},
+          "align": {"value": "right"},
+          "fontSize": {"value": 12},
+          "fontWeight": {"value": "bold"},
+          "fill": {
+            "signal": "saldo>0?'#F52648':saldo===0?'#D0CDD0':'#93909B'"
+          },
+          "opacity": {"signal": "visivel"}
+        }
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"signal": "tipX+tipW-10"},
+          "y": {"signal": "tipY+tipH*0.65"},
+          "text": {
+            "signal": "pontos+(pontos===1?' ponto':' pontos')"
+          },
+          "align": {"value": "right"},
+          "fontSize": {"value": 10},
+          "fill": {"value": "#A5A1AB"},
+          "opacity": {"signal": "visivel"}
+        }
+      }
+    },
+    {
+      "type": "rule",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"signal": "tipX+13"},
+          "x2": {"signal": "tipX+tipW-10"},
+          "y": {"signal": "tipY+tipH*0.74"},
+          "stroke": {"value": "#38323B"},
+          "opacity": {"signal": "visivel"}
+        }
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"signal": "tipX+13"},
+          "y": {"signal": "tipY+tipH*0.87"},
+          "text": {"signal": "analise"},
+          "limit": {"signal": "tipW-23"},
+          "fontSize": {"value": 10},
+          "fill": {"value": "#D1CDD5"},
+          "baseline": {"value": "middle"},
+          "opacity": {"signal": "visivel"}
+        }
+      }
+    }
+  ]
+}
