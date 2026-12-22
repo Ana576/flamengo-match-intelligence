@@ -1,0 +1,637 @@
+{
+  "background": null,
+  "autosize": {
+    "type": "fit",
+    "contains": "padding",
+    "resize": true
+  },
+  "padding": 5,
+  "signals": [
+    {
+      "name": "inicio",
+      "init": "now()"
+    },
+    {
+      "name": "tempo",
+      "init": "now()",
+      "on": [
+        {
+          "events": "timer{30}",
+          "update": "now()"
+        }
+      ]
+    },
+    {
+      "name": "angulo",
+      "update": "((tempo-inicio)%6000)/6000*2*PI"
+    },
+    {
+      "name": "cx",
+      "update": "width*0.27"
+    },
+    {
+      "name": "cy",
+      "update": "height/2"
+    },
+    {
+      "name": "raio",
+      "update": "max(5,min(height*0.41,width*0.22))"
+    },
+    {
+      "name": "espaco",
+      "update": "min(43,height*0.25)"
+    },
+    {
+      "name": "totalJogos",
+      "update": "length(data('total'))?data('total')[0].Quantidade:0"
+    },
+    {
+      "name": "totalPontos",
+      "update": "length(data('total'))?data('total')[0].Pontos:0"
+    },
+    {
+      "name": "hoverResultado",
+      "value": null,
+      "on": [
+        {
+          "events": "@segmentos:mouseover",
+          "update": "datum"
+        },
+        {
+          "events": "@segmentos:mouseout",
+          "update": "null"
+        },
+        {
+          "events": "@legendaHover:mouseover",
+          "update": "datum"
+        },
+        {
+          "events": "@legendaHover:mouseout",
+          "update": "null"
+        }
+      ]
+    },
+    {
+      "name": "ladoTooltip",
+      "value": "anel",
+      "on": [
+        {
+          "events": "@segmentos:mouseover",
+          "update": "'anel'"
+        },
+        {
+          "events": "@legendaHover:mouseover",
+          "update": "'legenda'"
+        }
+      ]
+    },
+    {
+      "name": "visivel",
+      "update": "hoverResultado?1:0"
+    },
+    {
+      "name": "tipW",
+      "update": "min(184,width*0.50)"
+    },
+    {
+      "name": "tipH",
+      "update": "min(122,height-8)"
+    },
+    {
+      "name": "tipX",
+      "update": "ladoTooltip==='anel'?width-tipW-4:4"
+    },
+    {
+      "name": "tipY",
+      "update": "(height-tipH)/2"
+    }
+  ],
+  "data": [
+    {
+      "name": "dataset"
+    },
+    {
+      "name": "resultados",
+      "source": "dataset",
+      "transform": [
+        {
+          "type": "filter",
+          "expr": "isValid(datum.Jogos) && datum.Jogos>0 && indexof(['Vitória','Empate','Derrota'],datum.Resultado)>=0"
+        },
+        {
+          "type": "aggregate",
+          "groupby": ["Resultado"],
+          "fields": ["Jogos"],
+          "ops": ["sum"],
+          "as": ["Quantidade"]
+        },
+        {
+          "type": "formula",
+          "as": "Ordem",
+          "expr": "datum.Resultado==='Vitória'?0:datum.Resultado==='Empate'?1:2"
+        },
+        {
+          "type": "formula",
+          "as": "Rotulo",
+          "expr": "datum.Ordem===0?'Vitórias':datum.Ordem===1?'Empates':'Derrotas'"
+        },
+        {
+          "type": "formula",
+          "as": "Cor",
+          "expr": "datum.Ordem===0?'#ED2544':datum.Ordem===1?'#D0CDD0':'#66636C'"
+        },
+        {
+          "type": "formula",
+          "as": "PontosResultado",
+          "expr": "datum.Quantidade*(datum.Ordem===0?3:datum.Ordem===1?1:0)"
+        },
+        {
+          "type": "collect",
+          "sort": {
+            "field": "Ordem",
+            "order": "ascending"
+          }
+        },
+        {
+          "type": "pie",
+          "field": "Quantidade",
+          "sort": false
+        }
+      ]
+    },
+    {
+      "name": "total",
+      "source": "resultados",
+      "transform": [
+        {
+          "type": "aggregate",
+          "fields": [
+            "Quantidade",
+            "PontosResultado"
+          ],
+          "ops": ["sum", "sum"],
+          "as": ["Quantidade", "Pontos"]
+        }
+      ]
+    },
+    {
+      "name": "rastro",
+      "transform": [
+        {
+          "type": "sequence",
+          "start": 0,
+          "stop": 24,
+          "step": 1,
+          "as": "i"
+        }
+      ]
+    }
+  ],
+  "marks": [
+    {
+      "type": "arc",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"signal": "cx"},
+          "y": {"signal": "cy"},
+          "innerRadius": {"signal": "raio*0.75"},
+          "outerRadius": {"signal": "raio"},
+          "startAngle": {"value": 0},
+          "endAngle": {"signal": "2*PI"},
+          "fill": {"value": "#252329"}
+        }
+      }
+    },
+    {
+      "name": "segmentos",
+      "type": "arc",
+      "from": {"data": "resultados"},
+      "encode": {
+        "update": {
+          "x": {"signal": "cx"},
+          "y": {"signal": "cy"},
+          "startAngle": {"field": "startAngle"},
+          "endAngle": {"field": "endAngle"},
+          "innerRadius": {"signal": "raio*0.75"},
+          "outerRadius": {
+            "signal": "hoverResultado && hoverResultado.Ordem===datum.Ordem?raio+2:raio"
+          },
+          "padAngle": {"value": 0.065},
+          "cornerRadius": {"value": 5},
+          "fill": {"field": "Cor"},
+          "stroke": {"value": "#FFFFFF"},
+          "strokeWidth": {
+            "signal": "hoverResultado && hoverResultado.Ordem===datum.Ordem?1:0"
+          },
+          "strokeOpacity": {"value": 0.5},
+          "opacity": {
+            "signal": "!hoverResultado || hoverResultado.Ordem===datum.Ordem?1:0.35"
+          },
+          "cursor": {"value": "pointer"}
+        }
+      }
+    },
+    {
+      "type": "arc",
+      "from": {"data": "rastro"},
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"signal": "cx"},
+          "y": {"signal": "cy"},
+          "innerRadius": {"signal": "raio+1"},
+          "outerRadius": {"signal": "raio+8"},
+          "startAngle": {
+            "signal": "angulo-datum.i*0.028"
+          },
+          "endAngle": {
+            "signal": "angulo-datum.i*0.028+0.030"
+          },
+          "fill": {"value": "#FF1744"},
+          "opacity": {
+            "signal": "0.22*(1-datum.i/24)*(visivel?0.2:1)"
+          }
+        }
+      }
+    },
+    {
+      "type": "arc",
+      "from": {"data": "rastro"},
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"signal": "cx"},
+          "y": {"signal": "cy"},
+          "innerRadius": {"signal": "raio+3"},
+          "outerRadius": {"signal": "raio+5"},
+          "startAngle": {
+            "signal": "angulo-datum.i*0.028"
+          },
+          "endAngle": {
+            "signal": "angulo-datum.i*0.028+0.030"
+          },
+          "fill": {"value": "#FFB3C0"},
+          "opacity": {
+            "signal": "(1-datum.i/24)*(visivel?0.2:1)"
+          }
+        }
+      }
+    },
+    {
+      "type": "symbol",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "cx+(raio+4)*sin(angulo)"
+          },
+          "y": {
+            "signal": "cy-(raio+4)*cos(angulo)"
+          },
+          "size": {"value": 65},
+          "fill": {"value": "#FF1744"},
+          "opacity": {
+            "signal": "visivel?0.05:0.25"
+          }
+        }
+      }
+    },
+    {
+      "type": "symbol",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "cx+(raio+4)*sin(angulo)"
+          },
+          "y": {
+            "signal": "cy-(raio+4)*cos(angulo)"
+          },
+          "size": {"value": 18},
+          "fill": {"value": "#FFFFFF"},
+          "opacity": {
+            "signal": "visivel?0.2:1"
+          }
+        }
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"signal": "cx"},
+          "y": {"signal": "cy-5"},
+          "text": {
+            "signal": "hoverResultado?hoverResultado.Quantidade:totalJogos"
+          },
+          "font": {"value": "Segoe UI"},
+          "fontSize": {
+            "signal": "min(36,raio*0.58)"
+          },
+          "fontWeight": {"value": 600},
+          "fill": {
+            "signal": "hoverResultado?hoverResultado.Cor:'#FFFFFF'"
+          },
+          "align": {"value": "center"},
+          "baseline": {"value": "middle"}
+        }
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"signal": "cx"},
+          "y": {"signal": "cy+19"},
+          "text": {
+            "signal": "hoverResultado?hoverResultado.Rotulo:'Jogos'"
+          },
+          "font": {"value": "Segoe UI"},
+          "fontSize": {"value": 11},
+          "fill": {"value": "#A5A1AB"},
+          "align": {"value": "center"}
+        }
+      }
+    },
+    {
+      "type": "symbol",
+      "from": {"data": "resultados"},
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"signal": "width*0.56"},
+          "y": {
+            "signal": "cy+(datum.Ordem-1)*espaco-6"
+          },
+          "size": {"value": 55},
+          "fill": {"field": "Cor"}
+        }
+      }
+    },
+    {
+      "type": "text",
+      "from": {"data": "resultados"},
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"signal": "width*0.56+13"},
+          "y": {
+            "signal": "cy+(datum.Ordem-1)*espaco-6"
+          },
+          "text": {"field": "Rotulo"},
+          "font": {"value": "Segoe UI"},
+          "fontSize": {"value": 12},
+          "baseline": {"value": "middle"},
+          "fill": {"value": "#E8E6EA"}
+        }
+      }
+    },
+    {
+      "type": "text",
+      "from": {"data": "resultados"},
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"signal": "width-5"},
+          "y": {
+            "signal": "cy+(datum.Ordem-1)*espaco-4"
+          },
+          "text": {"field": "Quantidade"},
+          "font": {"value": "Segoe UI"},
+          "fontSize": {"value": 19},
+          "fontWeight": {"value": 600},
+          "align": {"value": "right"},
+          "baseline": {"value": "middle"},
+          "fill": {"value": "#FFFFFF"}
+        }
+      }
+    },
+    {
+      "type": "text",
+      "from": {"data": "resultados"},
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"signal": "width*0.56+13"},
+          "y": {
+            "signal": "cy+(datum.Ordem-1)*espaco+10"
+          },
+          "text": {
+            "signal": "replace(format(datum.Quantidade/max(1,totalJogos),'.1%'),'.',',')"
+          },
+          "font": {"value": "Segoe UI"},
+          "fontSize": {"value": 10},
+          "fill": {"value": "#99959E"}
+        }
+      }
+    },
+    {
+      "name": "legendaHover",
+      "type": "rect",
+      "from": {"data": "resultados"},
+      "encode": {
+        "update": {
+          "x": {"signal": "width*0.53"},
+          "y": {
+            "signal": "cy+(datum.Ordem-1)*espaco-espaco/2"
+          },
+          "width": {"signal": "width*0.47"},
+          "height": {"signal": "espaco"},
+          "fill": {"value": "#FFFFFF"},
+          "fillOpacity": {
+            "signal": "hoverResultado && hoverResultado.Ordem===datum.Ordem?0.04:0.001"
+          },
+          "cornerRadius": {"value": 4},
+          "cursor": {"value": "pointer"}
+        }
+      }
+    },
+    {
+      "type": "rect",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"signal": "tipX+2"},
+          "y": {"signal": "tipY+3"},
+          "width": {"signal": "tipW"},
+          "height": {"signal": "tipH"},
+          "cornerRadius": {"value": 7},
+          "fill": {"value": "#000000"},
+          "opacity": {"signal": "visivel*0.5"}
+        }
+      }
+    },
+    {
+      "type": "rect",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"signal": "tipX"},
+          "y": {"signal": "tipY"},
+          "width": {"signal": "tipW"},
+          "height": {"signal": "tipH"},
+          "cornerRadius": {"value": 7},
+          "fill": {"value": "#19171D"},
+          "stroke": {"value": "#662237"},
+          "strokeWidth": {"value": 1},
+          "opacity": {"signal": "visivel"}
+        }
+      }
+    },
+    {
+      "type": "rect",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"signal": "tipX+5"},
+          "y": {"signal": "tipY+8"},
+          "width": {"value": 2},
+          "height": {"signal": "tipH-16"},
+          "cornerRadius": {"value": 2},
+          "fill": {
+            "signal": "hoverResultado?hoverResultado.Cor:'#F52648'"
+          },
+          "opacity": {"signal": "visivel"}
+        }
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"signal": "tipX+13"},
+          "y": {"signal": "tipY+tipH*0.13"},
+          "text": {
+            "signal": "hoverResultado?hoverResultado.Rotulo:''"
+          },
+          "font": {"value": "Segoe UI"},
+          "fontSize": {"value": 13},
+          "fontWeight": {"value": 600},
+          "baseline": {"value": "middle"},
+          "fill": {
+            "signal": "hoverResultado?hoverResultado.Cor:'#FFFFFF'"
+          },
+          "opacity": {"signal": "visivel"}
+        }
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"signal": "tipX+13"},
+          "y": {"signal": "tipY+tipH*0.36"},
+          "text": {
+            "signal": "hoverResultado?hoverResultado.Quantidade:''"
+          },
+          "fontSize": {"value": 24},
+          "fontWeight": {"value": "bold"},
+          "baseline": {"value": "middle"},
+          "fill": {"value": "#FFFFFF"},
+          "opacity": {"signal": "visivel"}
+        }
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"signal": "tipX+13"},
+          "y": {"signal": "tipY+tipH*0.51"},
+          "text": {"value": "Jogos"},
+          "fontSize": {"value": 10},
+          "fill": {"value": "#A5A1AB"},
+          "opacity": {"signal": "visivel"}
+        }
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"signal": "tipX+tipW-10"},
+          "y": {"signal": "tipY+tipH*0.36"},
+          "text": {
+            "signal": "hoverResultado?replace(format(hoverResultado.Quantidade/max(1,totalJogos),'.1%'),'.',','):''"
+          },
+          "align": {"value": "right"},
+          "baseline": {"value": "middle"},
+          "fontSize": {"value": 20},
+          "fontWeight": {"value": 600},
+          "fill": {"value": "#FFFFFF"},
+          "opacity": {"signal": "visivel"}
+        }
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"signal": "tipX+tipW-10"},
+          "y": {"signal": "tipY+tipH*0.51"},
+          "text": {"value": "Dos resultados"},
+          "align": {"value": "right"},
+          "fontSize": {"value": 9},
+          "fill": {"value": "#A5A1AB"},
+          "opacity": {"signal": "visivel"}
+        }
+      }
+    },
+    {
+      "type": "rule",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"signal": "tipX+13"},
+          "x2": {"signal": "tipX+tipW-10"},
+          "y": {"signal": "tipY+tipH*0.62"},
+          "stroke": {"value": "#38323B"},
+          "opacity": {"signal": "visivel"}
+        }
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"signal": "tipX+13"},
+          "y": {"signal": "tipY+tipH*0.75"},
+          "text": {
+            "signal": "hoverResultado?hoverResultado.PontosResultado+' pontos conquistados':''"
+          },
+          "fontSize": {"value": 11},
+          "fontWeight": {"value": 600},
+          "limit": {"signal": "tipW-23"},
+          "fill": {"value": "#FFFFFF"},
+          "opacity": {"signal": "visivel"}
+        }
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {"signal": "tipX+13"},
+          "y": {"signal": "tipY+tipH*0.90"},
+          "text": {
+            "signal": "hoverResultado?(totalPontos>0?replace(format(hoverResultado.PontosResultado/totalPontos,'.1%'),'.',',')+' da pontuação total':'Sem pontos conquistados'):''"
+          },
+          "fontSize": {"value": 10},
+          "limit": {"signal": "tipW-23"},
+          "fill": {"value": "#A5A1AB"},
+          "opacity": {"signal": "visivel"}
+        }
+      }
+    }
+  ]
+}
