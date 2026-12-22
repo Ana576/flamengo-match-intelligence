@@ -1,0 +1,39 @@
+EVALUATE
+CALCULATETABLE(
+    ROW(
+        "Jogos", [Jogos],
+        "Vitórias", [Vitórias],
+        "Empates", [Empates],
+        "Derrotas", [Derrotas],
+        "Pontos", [Pontos Conquistados],
+        "Gols pró", [Gols Marcados],
+        "Gols contra", [Gols Sofridos],
+        "Saldo", [Saldo de Gols],
+
+        "Validação de jogos",
+        IF(
+            [Jogos] = [Vitórias] + [Empates] + [Derrotas],
+            "OK", "ERRO"
+        ),
+
+        "Validação de pontos",
+        IF(
+            [Pontos Conquistados] = [Vitórias] * 3 + [Empates],
+            "OK", "ERRO"
+        ),
+
+        "Validação de saldo",
+        IF(
+            [Saldo de Gols] = [Gols Marcados] - [Gols Sofridos],
+            "OK", "ERRO"
+        ),
+
+        "Duplicidades",
+        IF(
+            [Jogos] = DISTINCTCOUNT(FatoClubePartida[IDPartida]),
+            "OK", "ERRO"
+        )
+    ),
+    TREATAS({"Flamengo"}, DimClube[Clube]),
+    FatoClubePartida[Temporada] = 2026
+)
