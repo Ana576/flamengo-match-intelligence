@@ -1,0 +1,83 @@
+DEFINE
+
+    MEASURE FatoClubePartida[Jogos] =
+        COUNTROWS(FatoClubePartida)
+
+    MEASURE FatoClubePartida[Vitórias] =
+        CALCULATE(
+            [Jogos],
+            KEEPFILTERS(FatoClubePartida[Resultado] = "Vitória")
+        )
+
+    MEASURE FatoClubePartida[Empates] =
+        CALCULATE(
+            [Jogos],
+            KEEPFILTERS(FatoClubePartida[Resultado] = "Empate")
+        )
+
+    MEASURE FatoClubePartida[Derrotas] =
+        CALCULATE(
+            [Jogos],
+            KEEPFILTERS(FatoClubePartida[Resultado] = "Derrota")
+        )
+
+    MEASURE FatoClubePartida[Pontos Conquistados] =
+        SUM(FatoClubePartida[Pontos])
+
+    MEASURE FatoClubePartida[Gols Marcados] =
+        SUM(FatoClubePartida[GolsPro])
+
+    MEASURE FatoClubePartida[Gols Sofridos] =
+        SUM(FatoClubePartida[GolsContra])
+
+    MEASURE FatoClubePartida[Saldo de Gols] =
+        [Gols Marcados] - [Gols Sofridos]
+
+    MEASURE FatoClubePartida[Aproveitamento %] =
+        DIVIDE(
+            [Pontos Conquistados],
+            [Jogos] * 3
+        )
+
+    MEASURE FatoClubePartida[Taxa de Vitórias %] =
+        DIVIDE([Vitórias], [Jogos])
+
+    MEASURE FatoClubePartida[Gols por Jogo] =
+        DIVIDE([Gols Marcados], [Jogos])
+
+    MEASURE FatoClubePartida[Gols Sofridos por Jogo] =
+        DIVIDE([Gols Sofridos], [Jogos])
+
+    MEASURE FatoClubePartida[Clean Sheets] =
+        CALCULATE(
+            [Jogos],
+            KEEPFILTERS(FatoClubePartida[GolsContra] = 0)
+        )
+
+    MEASURE FatoClubePartida[Partidas Únicas] =
+        DISTINCTCOUNT(FatoClubePartida[IDPartida])
+
+    MEASURE FatoClubePartida[Pontos Acumulados] =
+        VAR DataAtual =
+            MAX(DimCalendario[Data])
+        RETURN
+            CALCULATE(
+                [Pontos Conquistados],
+                FILTER(
+                    ALLSELECTED(DimCalendario),
+                    DimCalendario[Data] <= DataAtual
+                )
+            )
+
+EVALUATE
+CALCULATETABLE(
+    ROW(
+        "Jogos", [Jogos],
+        "Pontos", [Pontos Conquistados],
+        "Vitórias", [Vitórias],
+        "Aproveitamento", [Aproveitamento %],
+        "Saldo", [Saldo de Gols]
+    ),
+    TREATAS({"Flamengo"}, DimClube[Clube]),
+    FatoClubePartida[Temporada] = 2026
+)
