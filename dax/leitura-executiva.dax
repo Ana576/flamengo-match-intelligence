@@ -1,0 +1,131 @@
+DEFINE
+    MEASURE FatoClubePartida[Leitura Executiva] =
+        VAR Clube =
+            SELECTEDVALUE(DimClube[Clube])
+
+        VAR JogosCasa =
+            CALCULATE(
+                [Jogos],
+                KEEPFILTERS(FatoClubePartida[Local] = "Casa")
+            )
+
+        VAR JogosFora =
+            CALCULATE(
+                [Jogos],
+                KEEPFILTERS(FatoClubePartida[Local] = "Fora")
+            )
+
+        VAR AprovCasa =
+            CALCULATE(
+                [Aproveitamento %],
+                KEEPFILTERS(FatoClubePartida[Local] = "Casa")
+            )
+
+        VAR AprovFora =
+            CALCULATE(
+                [Aproveitamento %],
+                KEEPFILTERS(FatoClubePartida[Local] = "Fora")
+            )
+
+        VAR GolsContraCasa =
+            CALCULATE(
+                [Gols Sofridos],
+                KEEPFILTERS(FatoClubePartida[Local] = "Casa")
+            )
+
+        VAR GolsContraFora =
+            CALCULATE(
+                [Gols Sofridos],
+                KEEPFILTERS(FatoClubePartida[Local] = "Fora")
+            )
+
+        VAR Diferenca =
+            (AprovCasa - AprovFora) * 100
+
+        VAR DiferencaGols =
+            GolsContraCasa - GolsContraFora
+
+        VAR MelhorLocal =
+            IF(Diferenca > 0, "em casa", "fora")
+
+        VAR OutroLocal =
+            IF(Diferenca > 0, "fora", "em casa")
+
+        VAR TextoAproveitamento =
+            IF(
+                ROUND(Diferenca, 1) = 0,
+                Clube &
+                " apresentou aproveitamento equilibrado entre casa e fora.",
+                Clube &
+                " teve maior aproveitamento " &
+                MelhorLocal & ": " &
+                FORMAT(MAX(AprovCasa, AprovFora), "0.0%", "pt-BR") &
+                " contra " &
+                FORMAT(MIN(AprovCasa, AprovFora), "0.0%", "pt-BR") &
+                " " & OutroLocal &
+                " (+" &
+                FORMAT(ABS(Diferenca), "0.0", "pt-BR") &
+                " p.p.)."
+            )
+
+        VAR TextoDefesa =
+            SWITCH(
+                TRUE(),
+
+                JogosCasa <> JogosFora,
+                    " Gols sofridos por jogo: " &
+                    FORMAT(DIVIDE(GolsContraCasa, JogosCasa), "0.00", "pt-BR") &
+                    " em casa e " &
+                    FORMAT(DIVIDE(GolsContraFora, JogosFora), "0.00", "pt-BR") &
+                    " fora.",
+
+                DiferencaGols = 0,
+                    " Sofreu a mesma quantidade de gols nos dois contextos.",
+
+                DiferencaGols < 0,
+                    " Em casa, sofreu " &
+                    ABS(DiferencaGols) &
+                    IF(ABS(DiferencaGols) = 1, " gol a menos", " gols a menos") &
+                    " (" & GolsContraCasa &
+                    " × " & GolsContraFora & ").",
+
+                " Fora, sofreu " &
+                ABS(DiferencaGols) &
+                IF(ABS(DiferencaGols) = 1, " gol a menos", " gols a menos") &
+                " (" & GolsContraFora &
+                " × " & GolsContraCasa & ")."
+            )
+
+        RETURN
+            SWITCH(
+                TRUE(),
+
+                COALESCE([Jogos], 0) = 0,
+                    "Não há partidas para a seleção atual.",
+
+                ISBLANK(Clube),
+                    "Selecione um clube para analisar seu desempenho.",
+
+                COALESCE(JogosCasa, 0) = 0 ||
+                COALESCE(JogosFora, 0) = 0,
+                    Clube &
+                    " conquistou " &
+                    [Pontos Conquistados] &
+                    " pontos em " &
+                    [Jogos] &
+                    " partidas, com aproveitamento de " &
+                    FORMAT([Aproveitamento %], "0.0%", "pt-BR") &
+                    ". Marcou " &
+                    [Gols Marcados] &
+                    " gols e sofreu " &
+                    COALESCE([Gols Sofridos], 0) & ".",
+
+                TextoAproveitamento & TextoDefesa
+            )
+
+EVALUATE
+CALCULATETABLE(
+    ROW("Leitura Executiva", [Leitura Executiva]),
+    TREATAS({"Flamengo"}, DimClube[Clube]),
+    FatoClubePartida[Temporada] = 2026
+)
